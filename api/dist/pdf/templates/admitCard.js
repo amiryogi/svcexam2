@@ -43,9 +43,20 @@ body { font-family: "Times New Roman", "Liberation Serif", Tinos, "Noto Serif", 
 .sign { text-align: center; line-height: 1.3; }
 .sign .line { width: 30mm; border-top: 0.2mm dotted #000; margin: 0 auto 0.5mm; }
 `);
-/** "First Term" -> "FIRST TERM EXAMINATION"; names that already say exam/examination are kept as they are. */
-export function examTitle(name) {
-    const upper = name.trim().toUpperCase();
+/**
+ * "First Term" -> "FIRST TERM EXAMINATION"; names that already say exam/examination keep their
+ * wording. The `years` (the exam's B.S. and A.D. year) are removed from the name, because the card
+ * prints them after it: "First Term 2083" would otherwise read "FIRST TERM 2083 EXAMINATION 2083 B.S.".
+ */
+export function examTitle(name, years = []) {
+    let upper = name.toUpperCase();
+    for (const y of years.filter((y) => /^\d+$/.test(y))) {
+        upper = upper.replace(new RegExp(`\\b${y}\\b(\\s*(B\\.?\\s?S|A\\.?\\s?D)\\b\\.?)?`, 'g'), ' ');
+    }
+    upper = upper
+        .replace(/\(\s*\)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s,–-]+|[\s,–-]+$/g, '');
     return /\bEXAM(INATION)?S?\b/.test(upper) ? upper : `${upper} EXAMINATION`;
 }
 function card(s, school, examLine, logo) {
@@ -80,7 +91,7 @@ function card(s, school, examLine, logo) {
 }
 /** Admit cards for `students`, eight per A4 page in reading order (left to right, top to bottom). */
 export function admitCardsHtml(students, school, exam, logo, title) {
-    const examLine = `${examTitle(exam.name)} ${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)`;
+    const examLine = `${examTitle(exam.name, [exam.examYearBs, exam.examYearAd])} ${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)`;
     const pages = [];
     for (let i = 0; i < students.length; i += PER_PAGE)
         pages.push(students.slice(i, i + PER_PAGE));
