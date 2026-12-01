@@ -1,11 +1,12 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
-import { formatGp, idSchema, resultsQuery } from '@svi/shared';
+import { examYears, formatGp, fullName, idSchema, resultsQuery, ROMAN_GRADE, type GradeLevel } from '@svi/shared';
 import { ctxOf, recordAudit } from '../../lib/audit.js';
 import { notFound, parse } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { renderPdf } from '../../pdf/browser.js';
+import { admitCardsHtml, type AdmitCardStudent } from '../../pdf/templates/admitCard.js';
 import { gradeSheetsHtml } from '../../pdf/templates/gradesheet.js';
 import { ledgerColumns, ledgerHtml, markText } from '../../pdf/templates/ledger.js';
 import { getExam, toExamDto } from '../exams/exams.service.js';
@@ -73,6 +74,58 @@ reportsRouter.get(['/exams/:examId/gradesheets', '/exams/:examId/gradesheets.pdf
   });
   const who = sheets.length === 1 ? sheets[0]!.student.fullName : `${sheets.length}-students`;
   sendReport(res, page, pdf, `gradesheet_${exam.name}_G${exam.grade}_${who}`);
+});
+
+/**
+ * Admit cards for the exam's class (optionally one stream, section or student). They are printed
+ * before the exam, so they come from the current enrollments, never from result snapshots.
+ */
+reportsRouter.get('/exams/:examId/admit-cards', async (req, res) => {
+  const { examId } = parse(examParams, req.params);
+  const q = parse(sheetQuery, req.query);
+  const exam = await getExam(prisma, examId);
+  const enrollments = await prisma.enrollment.findMany({
+    where: {
+      academicYearId: exam.academicYearId,
+      grade: exam.grade,
+      streamId: q.streamId,
+      section: q.section,
+      ...(q.enrollmentId && { id: q.enrollmentId }),
+      student: { deletedAt: null },
+    },
+    include: { student: true, stream: true },
+    orderBy: [{ section: 'asc' }, { rollNo: 'asc' }, { student: { firstName: 'asc' } }],
+  });
+  if (enrollments.length === 0) throw notFound('Students for this selection');
+  const gradeRoman = ROMAN_GRADE[exam.grade as GradeLevel] ?? String(exam.grade);
+  const students: AdmitCardStudent[] = enrollments.map((e) => ({
+    enrollmentId: e.id,
+    fullName: fullName(e.student),
+    gradeRoman,
+    stream: e.stream.name,
+    section: e.section,
+    rollNo: e.rollNo,
+    symbolNo: e.symbolNo,
+  }));
+  const years = examYears(exam.examYearBs, exam.examYearAd, exam.academicYear.name);
+  const who = students.length === 1 ? students[0]!.fullName : `${students.length}-students`;
+  const name = `admit-cards_${exam.name}_G${exam.grade}_${who}`;
+  const page = admitCardsHtml(
+    students,
+    toSchoolInfo(await getSettingsRow()),
+    { name: exam.name, examYearBs: years.bs, examYearAd: years.ad },
+    // The school's logo on every card: the grade sheet logo, else the website logo.
+    await logoDataUri(true),
+    name,
+  );
+  const pdf = asHtml(req) ? null : await renderPdf(page);
+  await recordAudit(prisma, ctxOf(req), {
+    action: 'PRINT_ADMIT_CARDS',
+    entity: 'exam',
+    entityId: examId,
+    after: { count: students.length, ...q },
+  });
+  sendReport(res, page, pdf, name);
 });
 
 async function ledgerData(examId: number, q: z.output<typeof resultsQuery>) {

@@ -2,20 +2,37 @@
 # Template for the .cpanel.yml at the root of the `deploy` branch. scripts/build-deploy-branch.mjs
 # fills in the home directory, the Node version and the web document root. cPanel's Git Version
 # Control runs these tasks, in order and in one shell, from the repository root when you click
-# "Deploy HEAD Commit".
+# "Deploy HEAD Commit". One shell means exported variables carry over to later tasks, and so would a
+# `cd`: every path below is therefore absolute, and the task that needs a `cd` runs in a subshell.
+# cPanel stops the deployment at the first task that fails.
 deployment:
   tasks:
+    - export REPO_DIR=$PWD
     - export API_DIR={{HOME}}/svi-api
     - export WEB_DIR={{HOME}}/{{WEB_ROOT}}
+    # The API goes first and the web app last. A failed API task (npm install, a migration) stops the
+    # deployment before the new web app goes live, so users keep the old web app, which works with the
+    # API it was built for and, since migrations are additive, with the new one too.
     # API code: replace the built folders, keep node_modules, tmp and anything else in the app root.
     - /bin/rm -rf $API_DIR/dist $API_DIR/prisma $API_DIR/shared
-    - /bin/cp -R api/. $API_DIR/
+    - /bin/cp -R $REPO_DIR/api/. $API_DIR/
     # Dependencies, the Prisma client and migrations, inside the app's Node environment. prisma generate
     # is run here from the app root: an npm postinstall would run in ~/nodevenv, without the schema.
     # npm install, not npm ci: node_modules in a cPanel Node app is a symlink into ~/nodevenv.
-    - . {{HOME}}/nodevenv/svi-api/{{NODE}}/bin/activate && cd $API_DIR && npm install --no-audit --no-fund && npx prisma generate && npx prisma migrate deploy
+    # The node -e check stops here, with a clear message, when the app's Node is older than 22.12:
+    # puppeteer-core needs 22.12, and --disable-wasm-trap-handler is an unknown option before 22.2.
+    # That flag is for the two prisma calls only, added to any NODE_OPTIONS the environment sets: the
+    # Prisma CLI loads WebAssembly, for which Node reserves about 10 GB of address space unless the trap
+    # handler is off. The hosting's memory limit refuses that, and prisma dies with "Cannot allocate
+    # Wasm memory for new instance".
+    # In a subshell, so the cd and the activated environment end with this task.
+    - (. {{HOME}}/nodevenv/svi-api/{{NODE}}/bin/activate && cd $API_DIR && node -e "const [a, b] = process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node ' + process.version + ' is too old, choose 22.12 or newer in Setup Node.js App'); process.exit(1); }" && npm install --no-audit --no-fund && P="${NODE_OPTIONS:+$NODE_OPTIONS }--disable-wasm-trap-handler" && NODE_OPTIONS=$P npx prisma generate && NODE_OPTIONS=$P npx prisma migrate deploy)
     # Passenger restarts the app when tmp/restart.txt changes.
     - /bin/mkdir -p $API_DIR/tmp && /bin/touch $API_DIR/tmp/restart.txt
-    # Web app: hashed assets are replaced, the rest overwritten (index.html, .htaccess files, favicon).
-    - /bin/rm -rf $WEB_DIR/assets
-    - /bin/cp -R web/. $WEB_DIR/
+    # Web app, in an order where the live index.html only ever refers to files that exist: first the
+    # new hashed assets go in next to the old ones, then everything else (index.html, the .htaccess
+    # files, the favicon) is overwritten, and only then are assets the new build no longer has removed.
+    # If that last step fails, the old files only take up space.
+    - /bin/mkdir -p $WEB_DIR/assets && /bin/cp -R $REPO_DIR/web/assets/. $WEB_DIR/assets/
+    - /usr/bin/find $REPO_DIR/web -mindepth 1 -maxdepth 1 ! -name assets -exec /bin/cp -R -t $WEB_DIR {} +
+    - for f in $WEB_DIR/assets/*; do [ -e "$REPO_DIR/web/assets/${f##*/}" ] || /bin/rm -rf "$f"; done

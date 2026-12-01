@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronDown, ChevronRight, FileSpreadsheet, Printer, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, FileSpreadsheet, IdCard, Printer, Search } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import {
   formatGp,
@@ -119,6 +119,9 @@ export function ResultsPanel({ exam }: { exam: ExamDto }) {
         description={published ? 'Published results – frozen at the time of publishing.' : 'Live results – grade sheets print as PROVISIONAL until the exam is published.'}
         actions={
           <>
+            <Button variant="secondary" loading={busy === 'cards'} onClick={() => run('cards', () => printReport(`/reports/exams/${exam.id}/admit-cards`, filters))}>
+              <IdCard className="size-4" /> Print admit cards
+            </Button>
             <Button variant="secondary" loading={busy === 'sheets'} onClick={() => run('sheets', () => printReport(`/reports/exams/${exam.id}/gradesheets`, filters))}>
               <Printer className="size-4" /> Print grade sheets
             </Button>
@@ -148,7 +151,7 @@ export function ResultsPanel({ exam }: { exam: ExamDto }) {
           </div>
         )}
         <p className="w-full text-xs text-slate-500">
-          Printing opens your browser's print window. To keep a file, choose <b>Save as PDF</b>. Under <b>More settings</b>, untick <b>Headers and footers</b> and keep <b>Margins: Default</b> and <b>Scale: Default (100%)</b>, so grade sheets fill the A4 page exactly like the official format (the browser remembers this).{exam.sheetLayout !== 'OFFICIAL' && <> This exam prints <b>A5 sheets, two per A4 page</b>: the page turns to landscape by itself; cut each page down the dashed line.</>}
+          Printing opens your browser's print window. To keep a file, choose <b>Save as PDF</b>. Under <b>More settings</b>, untick <b>Headers and footers</b> and keep <b>Margins: Default</b> and <b>Scale: Default (100%)</b>, so grade sheets fill the A4 page exactly like the official format (the browser remembers this). Admit cards print <b>eight per A4 page</b> for the selected stream and section: cut along the dashed lines.{exam.sheetLayout !== 'OFFICIAL' && <> This exam prints <b>A5 sheets, two per A4 page</b>: the page turns to landscape by itself; cut each page down the dashed line.</>}
         </p>
       </div>
       {q.isPending ? (
@@ -243,7 +246,20 @@ export function ResultsPanel({ exam }: { exam: ExamDto }) {
                           <Td>
                             <Badge color={r.result.outcome === 'PASS' ? 'green' : r.result.outcome === 'NG' ? 'red' : 'amber'}>{r.result.outcome}</Badge>
                           </Td>
-                          <Td className="text-right">
+                          <Td className="text-right whitespace-nowrap">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Admit card"
+                              aria-label={`Admit card for ${r.fullName}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void run(`card-${r.enrollmentId}`, () => printReport(`/reports/exams/${exam.id}/admit-cards`, { enrollmentId: r.enrollmentId }));
+                              }}
+                              loading={busy === `card-${r.enrollmentId}`}
+                            >
+                              <IdCard className="size-4" />
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"

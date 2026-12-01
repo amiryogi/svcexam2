@@ -43,7 +43,7 @@ export function ExamDetailPage() {
         tabs={[
           { id: 'progress', label: 'Mark entry progress' },
           { id: 'components', label: 'Full marks & components' },
-          { id: 'results', label: 'Results & grade sheets' },
+          { id: 'results', label: 'Results & printing' },
         ]}
         value={tab}
         onChange={setTab}

@@ -6,6 +6,7 @@
 // Usage: npm run deploy:git [-- --no-push] [--api-origin https://…] [--home /home2/nevanhan] [--node 22]
 //                           [--web-root svc.nevanhandicraft.com.np]
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,11 +83,31 @@ for (const entry of readdirSync(worktree)) {
 cpSync(apiOut, path.join(worktree, 'api'), { recursive: true });
 cpSync(webDist, path.join(worktree, 'web'), { recursive: true });
 
+// A build id that both halves carry: the API reports it at /api/v1/health, the web app serves it as
+// /build-id.txt, and `npm run deploy:check -- --build <id>` checks that both are running this build
+// (it catches an API that was not restarted). A hash of the built files, not a date or commit, so an
+// identical build gets the same id and still makes no new deploy commit.
+const listFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? listFiles(path.join(dir, e.name)) : [path.join(dir, e.name)],
+  );
+const hash = createHash('sha256');
+for (const file of ['api', 'web'].flatMap((d) => listFiles(path.join(worktree, d))).sort()) {
+  hash.update(path.relative(worktree, file).split(path.sep).join('/') + '\0');
+  hash.update(readFileSync(file));
+}
+const buildId = hash.digest('hex').slice(0, 12);
+writeFileSync(path.join(worktree, 'api', 'build-id.txt'), `${buildId}\n`);
+writeFileSync(path.join(worktree, 'web', 'build-id.txt'), `${buildId}\n`);
+
 // Built files are stored byte for byte: no CRLF conversion on Windows checkouts, and no warnings.
 writeFileSync(path.join(worktree, '.gitattributes'), '* -text\n');
 
 const home = args.home.replace(/\/+$/, '');
+// The template may be checked out with CRLF (core.autocrlf), and this branch stores files byte for
+// byte: the server must get LF, or the shell would see a carriage return at the end of each task.
 const cpanelYml = readFileSync(path.join(root, 'scripts/cpanel.yml'), 'utf8')
+  .replaceAll('\r\n', '\n')
   .replaceAll('{{HOME}}', home)
   .replaceAll('{{NODE}}', args.node)
   .replaceAll('{{WEB_ROOT}}', args['web-root']);
@@ -103,6 +124,7 @@ the next run replaces everything here.
 - \`api/\`: the API bundle (what \`deploy/svi-api.zip\` holds), copied to \`${home}/svi-api\`.
 - \`web/\`: the built web app for the API at ${apiOrigin}, copied to \`${home}/${args['web-root']}\`.
 - \`.cpanel.yml\`: run by cPanel → Git Version Control → Pull or Deploy → Deploy HEAD Commit.
+- Build id \`${buildId}\` (\`api/build-id.txt\`, \`web/build-id.txt\`), checked by \`npm run deploy:check\`.
 `,
 );
 
@@ -125,9 +147,13 @@ try {
 }
 
 if (!args['no-push']) {
+  const check =
+    `npm run deploy:check -- --web-origin https://${args['web-root']}` +
+    ` --api-origin ${apiOrigin} --build ${buildId}`;
   console.log(
     `\nNext, in cPanel → Git Version Control → Manage → Pull or Deploy:\n` +
       `  1. Update from Remote\n  2. Deploy HEAD Commit\n` +
-      `Then check ${apiOrigin}/api/v1/health.`,
+      `Then check that the web app's files are in place and that the web app and the API both run\n` +
+      `build ${buildId}:\n  ${check}`,
   );
 }
