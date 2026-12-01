@@ -32,7 +32,10 @@ deployment:
     # Web app, in an order where the live index.html only ever refers to files that exist: first the
     # new hashed assets go in next to the old ones, then everything else (index.html, the .htaccess
     # files, the favicon) is overwritten, and only then are assets the new build no longer has removed.
-    # If that last step fails, the old files only take up space.
+    # If that last step fails, the old files only take up space. build-id.txt, which deploy:check
+    # compares with the new build, is copied on its own after the other files: if copying index.html
+    # fails, the old build id stays and the check reports the web app as not updated.
     - /bin/mkdir -p $WEB_DIR/assets && /bin/cp -R $REPO_DIR/web/assets/. $WEB_DIR/assets/
-    - /usr/bin/find $REPO_DIR/web -mindepth 1 -maxdepth 1 ! -name assets -exec /bin/cp -R -t $WEB_DIR {} +
+    - /usr/bin/find $REPO_DIR/web -mindepth 1 -maxdepth 1 ! -name assets ! -name build-id.txt -exec /bin/cp -R -t $WEB_DIR {} +
+    - /bin/cp $REPO_DIR/web/build-id.txt $WEB_DIR/build-id.txt
     - for f in $WEB_DIR/assets/*; do [ -e "$REPO_DIR/web/assets/${f##*/}" ] || /bin/rm -rf "$f"; done

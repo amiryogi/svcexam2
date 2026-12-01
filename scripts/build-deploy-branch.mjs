@@ -4,7 +4,7 @@
 // restarts the app when you click "Deploy HEAD Commit". Nothing is built on the server.
 //
 // Usage: npm run deploy:git [-- --no-push] [--api-origin https://…] [--home /home2/nevanhan] [--node 22]
-//                           [--web-root svc.nevanhandicraft.com.np]
+//                           [--web-root svc.nevanhandicraft.com.np] [--web-origin https://…]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,11 +18,15 @@ const { values: args } = parseArgs({
     // The account's home directory on the server (`echo $HOME` in cPanel Terminal).
     home: { type: 'string', default: '/home2/nevanhan' },
     node: { type: 'string', default: '22' },
+    // The web app's document root, relative to the home directory (a folder, not an address).
     'web-root': { type: 'string', default: 'svc.nevanhandicraft.com.np' },
+    // The web app's public address, for the deploy:check command printed at the end.
+    'web-origin': { type: 'string', default: 'https://svc.nevanhandicraft.com.np' },
     'no-push': { type: 'boolean', default: false },
   },
 });
 const apiOrigin = new URL(args['api-origin']).origin;
+const webOrigin = new URL(args['web-origin']).origin;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const apiOut = path.join(root, 'deploy/api');
@@ -148,7 +152,7 @@ try {
 
 if (!args['no-push']) {
   const check =
-    `npm run deploy:check -- --web-origin https://${args['web-root']}` +
+    `npm run deploy:check -- --web-origin ${webOrigin}` +
     ` --api-origin ${apiOrigin} --build ${buildId}`;
   console.log(
     `\nNext, in cPanel → Git Version Control → Manage → Pull or Deploy:\n` +
