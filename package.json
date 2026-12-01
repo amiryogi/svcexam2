@@ -16,6 +16,7 @@
     "build:deploy": "node scripts/build-api-deploy.mjs",
     "build:web-deploy": "node scripts/build-web-deploy.mjs",
     "deploy:git": "node scripts/build-deploy-branch.mjs",
+    "deploy:check": "node scripts/check-deploy.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "eslint .",

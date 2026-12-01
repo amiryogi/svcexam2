@@ -118,7 +118,7 @@ Open **Students**: the total should have gone up by the number of students impor
 
 **11. Check the NG students before publishing**
 
-Open **Exams** → **Final** (the right grade and year) → **Results & grade sheets**, and look at every NG student.
+Open **Exams** → **Final** (the right grade and year) → **Results & printing**, and look at every NG student.
 - Compare their marks with the school's paper records (mark ledger, teachers' internal registers).
 - If a mark was mistyped in Access, correct it in **Mark entry**, using the real mark from the records.
 - If a student didn't sit an exam, set **Absent** instead of 0.

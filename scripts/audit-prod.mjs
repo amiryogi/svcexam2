@@ -7,6 +7,10 @@ const ACCEPTED = {
   // config file, so no user input reaches it. prisma 6.19.3 is the latest 6.x and pins 7.1.5, and an npm
   // override is not applied to the existing lockfile. Remove once Prisma ships deepmerge-ts 8.
   'GHSA-ggr8-5vv4-36mx': 'deepmerge-ts stack exhaustion (Prisma CLI config loading only)',
+  // effect <= 3.22.0, ReDoS in Schema.TemplateLiteral. Also only the Prisma CLI's (@prisma/config,
+  // which pins effect 3.21.0 exactly in prisma 6.19.3, the latest 6.x) config loading, run by our
+  // own deploy commands; no request data reaches it. Remove once Prisma 6 ships a fixed effect.
+  'GHSA-7589-6fvf-x4pw': 'effect ReDoS in Schema.TemplateLiteral (Prisma CLI config loading only)',
 };
 const FAIL_ON = new Set(['high', 'critical']);
 
