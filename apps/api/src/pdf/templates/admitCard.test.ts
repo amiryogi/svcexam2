@@ -38,6 +38,22 @@ describe('examTitle', () => {
     expect(examTitle('Final Examination ')).toBe('FINAL EXAMINATION');
     expect(examTitle('Examiner Review')).toBe('EXAMINER REVIEW EXAMINATION');
   });
+
+  it('drops the exam year from the name, since the card prints it after the title', () => {
+    const years = ['2083', '2026'];
+    expect(examTitle('First Term 2083', years)).toBe('FIRST TERM EXAMINATION');
+    expect(examTitle('2083 First Term Exam', years)).toBe('FIRST TERM EXAM');
+    expect(examTitle('First Term - 2083 B.S.', years)).toBe('FIRST TERM EXAMINATION');
+    expect(examTitle('Send-up (2026 AD)', years)).toBe('SEND-UP EXAMINATION');
+    expect(examTitle('Grade 12 Final 20834', years)).toBe('GRADE 12 FINAL 20834 EXAMINATION');
+    expect(examTitle('First Term 2082', years)).toBe('FIRST TERM 2082 EXAMINATION');
+  });
+
+  it('prints the year once when the exam name already has it', () => {
+    const page = admitCardsHtml(cards(1), school, { ...exam, name: 'First Term 2083' }, null, 't');
+    expect(page).toContain('FIRST TERM EXAMINATION 2083 B.S. (2026 A.D.)');
+    expect(page).not.toContain('2083 EXAMINATION');
+  });
 });
 
 describe('admitCardsHtml', () => {
