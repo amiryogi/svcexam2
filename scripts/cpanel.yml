@@ -21,12 +21,13 @@ deployment:
     # npm install, not npm ci: node_modules in a cPanel Node app is a symlink into ~/nodevenv.
     # The node -e check stops here, with a clear message, when the app's Node is older than 22.12:
     # puppeteer-core needs 22.12, and --disable-wasm-trap-handler is an unknown option before 22.2.
-    # That flag is for the two prisma calls only, added to any NODE_OPTIONS the environment sets: the
-    # Prisma CLI loads WebAssembly, for which Node reserves about 10 GB of address space unless the trap
-    # handler is off. The hosting's memory limit refuses that, and prisma dies with "Cannot allocate
-    # Wasm memory for new instance".
+    # The two prisma calls run the CLI with node --disable-wasm-trap-handler: the Prisma CLI loads
+    # WebAssembly, for which Node reserves about 10 GB of address space unless the trap handler is off.
+    # The hosting's memory limit refuses that, and prisma dies with "Cannot allocate Wasm memory for
+    # new instance". The flag is on the command line because NODE_OPTIONS=--disable-wasm-trap-handler
+    # npx prisma … still failed this way here (December 2026): it did not reach the CLI's node.
     # In a subshell, so the cd and the activated environment end with this task.
-    - (. {{HOME}}/nodevenv/svi-api/{{NODE}}/bin/activate && cd $API_DIR && node -e "const [a, b] = process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node ' + process.version + ' is too old, choose 22.12 or newer in Setup Node.js App'); process.exit(1); }" && npm install --no-audit --no-fund && P="${NODE_OPTIONS:+$NODE_OPTIONS }--disable-wasm-trap-handler" && NODE_OPTIONS=$P npx prisma generate && NODE_OPTIONS=$P npx prisma migrate deploy)
+    - (. {{HOME}}/nodevenv/svi-api/{{NODE}}/bin/activate && cd $API_DIR && node -e "const [a, b] = process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node ' + process.version + ' is too old, choose 22.12 or newer in Setup Node.js App'); process.exit(1); }" && npm install --no-audit --no-fund && node --disable-wasm-trap-handler node_modules/prisma/build/index.js generate && node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy)
     # Passenger restarts the app when tmp/restart.txt changes.
     - /bin/mkdir -p $API_DIR/tmp && /bin/touch $API_DIR/tmp/restart.txt
     # Web app, in an order where the live index.html only ever refers to files that exist: first the
