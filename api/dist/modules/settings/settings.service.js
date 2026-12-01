@@ -76,9 +76,12 @@ export async function readLogo(kind = 'print') {
 export async function readWebsiteLogo() {
     return (await readLogo('web')) ?? (await readLogo('print'));
 }
-/** Grade sheet / ledger logo (black & white) as a data URI for the PDF renderer. */
-export async function logoDataUri() {
-    const logo = await readLogo('print');
+/**
+ * Grade sheet / ledger logo (black & white) as a data URI for the PDF renderer. With
+ * `orWebsiteLogo`, the colour website logo is used when no grade sheet logo is uploaded.
+ */
+export async function logoDataUri(orWebsiteLogo = false) {
+    const logo = (await readLogo('print')) ?? (orWebsiteLogo ? await readLogo('web') : null);
     return logo ? `data:${logo.mime};base64,${logo.data.toString('base64')}` : null;
 }
 //# sourceMappingURL=settings.service.js.map

@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import { env, isProd } from './config/env.js';
+import { buildId } from './lib/buildId.js';
 import { logger } from './lib/logger.js';
 import { prisma } from './lib/prisma.js';
 import { loadSession, requireAuth } from './middleware/auth.js';
@@ -51,7 +52,7 @@ export function createApp() {
     api.use(corsForWebApp);
     api.get('/health', async (_req, res) => {
         await prisma.$queryRaw `SELECT 1`;
-        res.json({ status: 'ok' });
+        res.json(buildId ? { status: 'ok', build: buildId } : { status: 'ok' });
     });
     api.use(apiLimiter, originCheck, loadSession, csrfProtect);
     api.use('/auth', authRouter);
