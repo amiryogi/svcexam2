@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SchoolInfo } from '@svi/shared';
-import { admitCardsHtml, examTitle, type AdmitCardStudent } from './admitCard.js';
+import { admitCardsHtml, type AdmitCardStudent } from './admitCard.js';
 
 const school: SchoolInfo = {
   name: 'Test School',
@@ -31,24 +31,8 @@ const student = (i: number, over: Partial<AdmitCardStudent> = {}): AdmitCardStud
 const cards = (n: number) => Array.from({ length: n }, (_, i) => student(i + 1));
 const count = (s: string, needle: string) => s.split(needle).length - 1;
 
-describe('examTitle', () => {
-  it('adds EXAMINATION unless the name already says it', () => {
-    expect(examTitle('First Term')).toBe('FIRST TERM EXAMINATION');
-    expect(examTitle('Send-up Exam')).toBe('SEND-UP EXAM');
-    expect(examTitle('Final Examination ')).toBe('FINAL EXAMINATION');
-    expect(examTitle('Examiner Review')).toBe('EXAMINER REVIEW EXAMINATION');
-  });
-
-  it('drops the exam year from the name, since the card prints it after the title', () => {
-    const years = ['2083', '2026'];
-    expect(examTitle('First Term 2083', years)).toBe('FIRST TERM EXAMINATION');
-    expect(examTitle('2083 First Term Exam', years)).toBe('FIRST TERM EXAM');
-    expect(examTitle('First Term - 2083 B.S.', years)).toBe('FIRST TERM EXAMINATION');
-    expect(examTitle('Send-up (2026 AD)', years)).toBe('SEND-UP EXAMINATION');
-    expect(examTitle('Grade 12 Final 20834', years)).toBe('GRADE 12 FINAL 20834 EXAMINATION');
-    expect(examTitle('First Term 2082', years)).toBe('FIRST TERM 2082 EXAMINATION');
-  });
-
+describe('exam line', () => {
+  // examTitle's rules are tested in sheetHelpers.test.ts.
   it('prints the year once when the exam name already has it', () => {
     const page = admitCardsHtml(cards(1), school, { ...exam, name: 'First Term 2083' }, null, 't');
     expect(page).toContain('FIRST TERM EXAMINATION 2083 B.S. (2026 A.D.)');

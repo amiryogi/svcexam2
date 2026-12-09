@@ -1,6 +1,6 @@
 import { formatGp, hasMissingMarks, type ExamResult, type GradeSheetData, type ResultSheetLayout } from '@svi/shared';
 import { html, raw, type SafeHtml } from '../html.js';
-import { fitPt, gp, typeLabel } from './sheetHelpers.js';
+import { examTitle, fitPt, gp, typeLabel } from './sheetHelpers.js';
 
 /*
  * A5 result sheets for terminal exams: grades only or marks only, two side by side on an A4
@@ -149,7 +149,8 @@ function sheet(d: GradeSheetData, logo: string | null, layout: Exclude<ResultShe
   // Rows share ROWS_AREA_MM (taller for short sheets, capped at MAX_ROW_MM; shorter past 14 rows).
   const row = Math.min(MAX_ROW_MM, Math.floor((ROWS_AREA_MM / rows) * 100) / 100);
   const cellPt = Math.min(MAX_CELL_PT, Math.floor(((CELL_PT * row) / ROW_MM) * 2) / 2);
-  const examLine = `IN THE ${exam.name.toUpperCase()} EXAMINATION CONDUCTED IN ${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)`;
+  const examName = examTitle(exam.name, [exam.examYearBs, exam.examYearAd]);
+  const examLine = `IN THE ${examName} CONDUCTED IN ${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)`;
   const pairs: [string, string | number | null][] = [
     ['GRADE', exam.gradeRoman],
     ['SECTION', student.section || null],
@@ -180,7 +181,7 @@ function sheet(d: GradeSheetData, logo: string | null, layout: Exclude<ResultShe
       <div>${pairs
         .filter(([, v]) => v !== null && v !== '')
         .map(([label, v]) => html`<span class="pair">${label} <b>${v}</b></span>`)}</div>
-      <div style="font-size:${fitPt(examLine.length, 60, 10, 6.5)}pt">IN THE ${exam.name.toUpperCase()} EXAMINATION CONDUCTED IN
+      <div style="font-size:${fitPt(examLine.length, 60, 10, 6.5)}pt">IN THE ${examName} CONDUCTED IN
         <b>${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)</b></div>
     </div>
 

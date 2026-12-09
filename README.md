@@ -192,7 +192,7 @@ The web app used to run on Vercel, which forwarded `/api/*` to the API ([apps/we
 
 ### Deploying with Git (current method)
 
-Nothing is built on the server. `npm run deploy:git` builds the API bundle and the web app on your PC (the same output as the zips described below), commits them to the `deploy` branch of this repository and pushes it. On the server, cPanel's **Git Version Control** holds a clone of that branch, and its `.cpanel.yml` (generated from [scripts/cpanel.yml](scripts/cpanel.yml)) copies `api/` into `~/svi-api`, runs `npm install`, `npx prisma generate` and `npx prisma migrate deploy` inside the app's Node environment, restarts Passenger through `tmp/restart.txt`, and copies `web/` into the web subdomain's document root.
+Nothing is built on the server. `npm run deploy:git` builds the API bundle and the web app on your PC (the same output as the zips described below), commits them to the `deploy` branch of this repository and pushes it. On the server, cPanel's **Git Version Control** holds a clone of that branch, and its `.cpanel.yml` (generated from [scripts/cpanel.yml](scripts/cpanel.yml)) copies `api/` into `~/svi-api`, runs `npm install`, `prisma generate` and `prisma migrate deploy` (with the Wasm flag, see the Prisma gotcha below) inside the app's Node environment, restarts Passenger through `tmp/restart.txt`, and copies `web/` into the web subdomain's document root.
 
 **First time on a server** (the Node app must exist before the first deploy, because `.cpanel.yml` uses its `nodevenv`):
 
@@ -229,10 +229,10 @@ The zip steps below are the fallback when Git Version Control is not available.
    | `TRUST_PROXY` | `1` (the hosting's web server in front of Node; see the check below) |
    | `STORAGE_DIR` | `/home/<cpuser>/svi-storage` |
 
-6. Click **Run NPM Install**. Then open **Terminal**, paste the `source …/activate && cd …` command shown at the top of the app page, and run:
+6. Click **Run NPM Install**. Then open **Terminal**, paste the `source …/activate && cd …` command shown at the top of the app page, and run (the Prisma CLI needs `--disable-wasm-trap-handler` on this hosting; see the Prisma gotcha below):
    ```bash
-   npx prisma generate
-   npx prisma migrate deploy
+   node --disable-wasm-trap-handler node_modules/prisma/build/index.js generate
+   node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy
    npm run db:seed:prod
    npm run create-admin
    ```
@@ -245,7 +245,7 @@ The zip steps below are the fallback when Git Version Control is not available.
   - If blocks still happen, ask the host to disable bot-protection (WebShield anti-bot) for the API subdomain. The app has its own login, rate limiting and CSRF checks, and ordinary ModSecurity rules can stay on.
   - The web app retries requests that the firewall blocks with a 403 for about 15 s, and keeps unsaved marks on screen until they save.
 - A blank white page on the web address, while the API health check is fine, means the `assets` folder is missing from the web document root: the server then answers every script request with `index.html`. `npm run deploy:check` reports it. This happened after the move to WebPro (November 2026): the folder was gone and the Git deployment could not put it back, because cPanel stops a deployment at the first task that fails and the web copy came last, after the Prisma task (see the next point). The tasks now use absolute paths. The web copy still runs last, so a failed API task leaves the previous web app in place, which still works. It adds the new assets before it replaces `index.html` and removes old assets only after that, so the live page never refers to missing files. On a new server the web root stays empty until the API tasks succeed. To repair by hand, run `cp -R ~/repositories/svcexam2/web/. ~/svc.nevanhandicraft.com.np/` in Terminal.
-- `RangeError: WebAssembly.Instance(): Out of memory: Cannot allocate Wasm memory for new instance` from `npx prisma …` (in the deployment log or in Terminal): the Prisma CLI loads WebAssembly, for which Node reserves about 10 GB of address space, and WebPro's memory limit refuses that. Run the Prisma CLI with the flag on the node command line (Node 22.2 or newer), as `.cpanel.yml` does: in Terminal, after the app's `source …/activate && cd ~/svi-api`, `node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy`. `NODE_OPTIONS=--disable-wasm-trap-handler npx prisma …` did not help in the December 2026 deployment.
+- `RangeError: WebAssembly.Instance(): Out of memory: Cannot allocate Wasm memory for new instance` from `npx prisma …` (in the deployment log or in Terminal): the Prisma CLI loads WebAssembly, for which Node reserves about 10 GB of address space, and WebPro's memory limit refuses that. Run the Prisma CLI with the flag on the node command line (Node 22.2 or newer), as `.cpanel.yml` does: in Terminal, after the app's `source …/activate && cd ~/svi-api`, `node --disable-wasm-trap-handler node_modules/prisma/build/index.js generate` and `node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy`. `NODE_OPTIONS=--disable-wasm-trap-handler npx prisma …` did not help in the December 2026 deployment.
 - If cPanel Terminal or Setup Node.js App fail with `Resource temporarily unavailable`, the account is at its process limit. `kill -9 -1` in Terminal (a shell built-in, so it still works) ends all of the account's processes, and the Node apps restart on their next request.
 
 ### Web app (cPanel subdomain)
@@ -272,8 +272,8 @@ With Git Version Control, see "Deploying with Git" above. By zip:
 - **API:**
   1. Run `npm run build:deploy` on your computer (stop `npm run dev:api` first; on Windows it locks a Prisma file and the build fails with `EPERM`).
   2. Upload `svi-api.zip` and extract it over `svi-api` (this overwrites `dist/` and `prisma/`).
-  3. Click **Run NPM Install** if dependencies changed. Then run `npx prisma generate` in Terminal if dependencies **or `prisma/schema.prisma`** changed (any update with a new migration). The bundle has no postinstall (on this hosting npm would run it outside the app folder, where it fails), and without a regenerated Prisma client the API starts but crashes on the new tables.
-  4. Run `npx prisma migrate deploy` in Terminal if there are new migrations.
+  3. Click **Run NPM Install** if dependencies changed. Then run `node --disable-wasm-trap-handler node_modules/prisma/build/index.js generate` in Terminal (after the app's `source …/activate && cd …` command) if dependencies **or `prisma/schema.prisma`** changed (any update with a new migration). The bundle has no postinstall (on this hosting npm would run it outside the app folder, where it fails), and without a regenerated Prisma client the API starts but crashes on the new tables.
+  4. Run `node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy` in Terminal if there are new migrations. (Plain `npx prisma …` fails on this hosting with "Cannot allocate Wasm memory"; see the Prisma gotcha above.)
   5. Click **Restart**.
 
 ### Moving to another cPanel server

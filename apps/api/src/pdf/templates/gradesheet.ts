@@ -1,7 +1,7 @@
 import { formatGp, hasMissingMarks, type GradeSheetData } from '@svi/shared';
 import { html, raw, type SafeHtml } from '../html.js';
 import { resultSheetsA5Html } from './resultSheetA5.js';
-import { fitPt, gp, slashDate, typeLabel } from './sheetHelpers.js';
+import { examTitle, fitPt, gp, slashDate, typeLabel } from './sheetHelpers.js';
 
 export { fitPt, slashDate } from './sheetHelpers.js';
 
@@ -143,7 +143,8 @@ function sheet(d: GradeSheetData, logo: string | null): SafeHtml {
   const row = rowHeightMm(rows);
   // Text shrinks with shorter rows so a row never grows past its height.
   const cellPt = Math.min(12, Math.floor(((12 * row) / ROW_MM) * 2) / 2);
-  const examLine = `IN THE ${exam.name.toUpperCase()} EXAMINATION CONDUCTED IN ${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)`;
+  const examName = examTitle(exam.name, [exam.examYearBs, exam.examYearAd]);
+  const examLine = `IN THE ${examName} CONDUCTED IN ${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)`;
   const note = school.gradesheetNote ?? (exam.theoryOnly ? THEORY_ONLY_GRADESHEET_NOTE : DEFAULT_GRADESHEET_NOTE);
   const notePt = noteFontPt(note);
 
@@ -171,7 +172,7 @@ function sheet(d: GradeSheetData, logo: string | null): SafeHtml {
       ${at(101.5, 64.9, 'SYMBOL NO.')}
       ${at(136.2, 64.9, html`<b>${student.symbolNo ?? ''}</b>`)}
       ${at(162.7, 64.9, html`<b>GRADE ${exam.gradeRoman}</b>`)}
-      ${at(12.6, 74.4, html`IN THE ${exam.name.toUpperCase()} EXAMINATION CONDUCTED IN<b class="gap">${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)</b>`, 'wrap', `max-width:191mm;font-size:${fitPt(examLine.length, 70, 14, 8)}pt`)}
+      ${at(12.6, 74.4, html`IN THE ${examName} CONDUCTED IN<b class="gap">${exam.examYearBs} B.S. (${exam.examYearAd} A.D.)</b>`, 'wrap', `max-width:191mm;font-size:${fitPt(examLine.length, 70, 14, 8)}pt`)}
       ${at(12.6, 83.9, 'ARE GIVEN BELOW.')}
     </div>
 

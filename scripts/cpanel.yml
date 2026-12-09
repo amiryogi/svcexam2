@@ -26,8 +26,10 @@ deployment:
     # The hosting's memory limit refuses that, and prisma dies with "Cannot allocate Wasm memory for
     # new instance". The flag is on the command line because NODE_OPTIONS=--disable-wasm-trap-handler
     # npx prisma … still failed this way here (December 2026): it did not reach the CLI's node.
-    # In a subshell, so the cd and the activated environment end with this task.
-    - (. {{HOME}}/nodevenv/svi-api/{{NODE}}/bin/activate && cd $API_DIR && node -e "const [a, b] = process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node ' + process.version + ' is too old, choose 22.12 or newer in Setup Node.js App'); process.exit(1); }" && npm install --no-audit --no-fund && node --disable-wasm-trap-handler node_modules/prisma/build/index.js generate && node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy)
+    # NODE_OPTIONS is exported as well, after npm install, so node processes the CLI starts (prisma
+    # generate runs its generators as child processes) get the flag too.
+    # In a subshell, so the cd, the activated environment and NODE_OPTIONS end with this task.
+    - (. {{HOME}}/nodevenv/svi-api/{{NODE}}/bin/activate && cd $API_DIR && node -e "const [a, b] = process.versions.node.split('.').map(Number); if (a < 22 || (a === 22 && b < 12)) { console.error('Node ' + process.version + ' is too old, choose 22.12 or newer in Setup Node.js App'); process.exit(1); }" && npm install --no-audit --no-fund && export NODE_OPTIONS=--disable-wasm-trap-handler && node --disable-wasm-trap-handler node_modules/prisma/build/index.js generate && node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy)
     # Passenger restarts the app when tmp/restart.txt changes.
     - /bin/mkdir -p $API_DIR/tmp && /bin/touch $API_DIR/tmp/restart.txt
     # Web app, in an order where the live index.html only ever refers to files that exist: first the

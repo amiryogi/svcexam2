@@ -1,6 +1,6 @@
 import type { SchoolInfo } from '@svi/shared';
 import { html, raw, type SafeHtml } from '../html.js';
-import { fitPt } from './sheetHelpers.js';
+import { examTitle, fitPt } from './sheetHelpers.js';
 
 /*
  * Admit cards: eight per A4 portrait page (2 columns x 4 rows of 105 x 74.2 mm), with dashed cut
@@ -62,23 +62,6 @@ body { font-family: "Times New Roman", "Liberation Serif", Tinos, "Noto Serif", 
 .sign { text-align: center; line-height: 1.3; }
 .sign .line { width: 30mm; border-top: 0.2mm dotted #000; margin: 0 auto 0.5mm; }
 `);
-
-/**
- * "First Term" -> "FIRST TERM EXAMINATION"; names that already say exam/examination keep their
- * wording. The `years` (the exam's B.S. and A.D. year) are removed from the name, because the card
- * prints them after it: "First Term 2083" would otherwise read "FIRST TERM 2083 EXAMINATION 2083 B.S.".
- */
-export function examTitle(name: string, years: string[] = []): string {
-  let upper = name.toUpperCase();
-  for (const y of years.filter((y) => /^\d+$/.test(y))) {
-    upper = upper.replace(new RegExp(`\\b${y}\\b(\\s*(B\\.?\\s?S|A\\.?\\s?D)\\b\\.?)?`, 'g'), ' ');
-  }
-  upper = upper
-    .replace(/\(\s*\)/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s,–-]+|[\s,–-]+$/g, '');
-  return /\bEXAM(INATION)?S?\b/.test(upper) ? upper : `${upper} EXAMINATION`;
-}
 
 function card(s: AdmitCardStudent, school: SchoolInfo, examLine: string, logo: string | null): SafeHtml {
   const field = (label: string, value: string | number | null, fit = false) =>

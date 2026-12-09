@@ -59,7 +59,7 @@ Install packages. On the app's page, click Run NPM Install and wait for it to fi
 
 Set up the database. At the top of the app's page, copy the command that starts with source /home/.../activate && cd .... Open Terminal in cPanel, paste it, press Enter, then run these one at a time:
 
-npx prisma migrate deploy
+node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy
 npm run db:seed:prod
 npm run create-admin
 The first creates the tables.
@@ -88,5 +88,5 @@ Frontend: push to GitHub and Vercel redeploys automatically.
 Backend:
 Run npm run build:deploy on your PC.
 Upload the new svi-api.zip and extract it over the svi-api folder.
-If dependencies changed, click Run NPM Install. If there are new migrations, run npx prisma migrate deploy in Terminal.
+If dependencies changed, click Run NPM Install. If there are new migrations, run node --disable-wasm-trap-handler node_modules/prisma/build/index.js generate and then node --disable-wasm-trap-handler node_modules/prisma/build/index.js migrate deploy in Terminal (plain npx prisma fails on this hosting with "Cannot allocate Wasm memory").
 Click Restart.
