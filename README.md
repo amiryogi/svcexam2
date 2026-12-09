@@ -6,4 +6,4 @@ the next run replaces everything here.
 - `api/`: the API bundle (what `deploy/svi-api.zip` holds), copied to `/home2/nevanhan/svi-api`.
 - `web/`: the built web app for the API at https://api.nevanhandicraft.com.np, copied to `/home2/nevanhan/svc.nevanhandicraft.com.np`.
 - `.cpanel.yml`: run by cPanel → Git Version Control → Pull or Deploy → Deploy HEAD Commit.
-- Build id `fa51f7c19258` (`api/build-id.txt`, `web/build-id.txt`), checked by `npm run deploy:check`.
+- Build id `402768cc6d73` (`api/build-id.txt`, `web/build-id.txt`), checked by `npm run deploy:check`.
